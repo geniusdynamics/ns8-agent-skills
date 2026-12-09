@@ -68,6 +68,7 @@ Load only the sub-skills that match the module's architecture:
 
 | Architectural requirement | Sub-skill | Primary references |
 | :--- | :--- | :--- |
+| Create/scaffold a module from Compose, a repo or a pasted stack | `ns8-generate-module` | `ns8-module-generator`, `ns8-generator-module-template` |
 | AD/LDAP binding, OIDC, or OAuth2/trusted-header SSO for non-native apps | `ns8-identity-sso` | `ns8-graylog`, `ns8-goauthentik`, `ns8-zitadel`, `ns8-keycloak`, `ns8-lemonldapng`, `ns8-openbao` |
 | Secrets in OpenBao, secret injection, 0600 hygiene | `ns8-secrets-openbao` | `ns8-openbao` |
 | Multi-node clustering, shared DB/cache linking, consumer tracking | `ns8-clustering-dependencies` | `ns8-opensearch`, `ns8-postgresql`, `ns8-openbao`, `ns8-mail` |

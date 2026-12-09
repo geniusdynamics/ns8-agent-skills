@@ -1,7 +1,7 @@
 {
   "name": "ns8-agent-skills",
   "version": "1.0.0",
-  "description": "Modular suite of 11 Agent Skills for designing, building and auditing production-grade NethServer 8 (NS8) modules.",
+  "description": "Modular suite of 12 Agent Skills for designing, building and auditing production-grade NethServer 8 (NS8) modules.",
   "author": {
     "name": "Martin (MrGenius)",
     "url": "https://github.com/geniusdynamics"

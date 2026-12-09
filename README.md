@@ -79,6 +79,36 @@ Copy (or link) the `skills/*` folders into your agent's skills directory:
 | OpenCode | `~/.config/opencode/skills/` |
 | Universal / shared | `~/.agents/skills/` |
 
+## Generate a new module
+
+The `ns8-generate-module` skill drives
+[`ns8-module-generator`](https://github.com/geniusdynamics/ns8-module-generator):
+it takes a Compose file (pasted or URL) or a repository, scaffolds the module,
+then applies the sub-skills you asked for.
+
+Example prompt:
+
+> Generate an NS8 module for **ABC** from **https://github.com/example/abc**
+> with `ns8-generate-module`.
+> - Web port `8080`, public host `abc.example.org`
+> - Directory login: **yes**, NS8 domain `dp.example.org`
+> - SSO: **no**
+> - Needs: metrics and Graylog log shipping
+> - Then run the quality gate and show me the generated tree.
+
+Variants:
+
+> ... LDAP: no, SSO: yes through `ns8-idp` with OIDC ...
+>
+> ... It is a mail relay: announce it as an NS8 mail provider ...
+>
+> ... Multi-site: three domains, manage their DNS with `dnshelper` ...
+>
+> ... Here is the `docker-compose.yml`: <paste>. No LDAP, no SSO.
+
+If a flag is left out, the agent asks once - or defaults to no LDAP, no SSO
+and no mail provider, and says so.
+
 ## Skill architecture (progressive disclosure)
 
 `ns8-advanced-module` is the router: it audits the target app, scans the local
@@ -88,6 +118,7 @@ sub-skills the module needs.
 | Skill | Scope | Primary references |
 | :--- | :--- | :--- |
 | **`ns8-advanced-module`** | Router: discovery protocol, zero-guessing introspection, routing matrix, definition of done | all modules |
+| **`ns8-generate-module`** | Scaffold a first module from a Compose file, URL or repository with `ns8-module-generator`, then route the requested features | `ns8-module-generator`, `ns8-generator-module-template` |
 | **`ns8-identity-sso`** | AD/LDAP domain binding, native OIDC through an NS8 IdP, `oauth2-proxy` + trusted-header SSO for non-native apps | `ns8-graylog`, `ns8-goauthentik`, `ns8-zitadel`, `ns8-openbao` |
 | **`ns8-secrets-openbao`** | 0600 secret hygiene, OpenBao client provisioning (wrapped tokens, KV v2, groups, transit), runtime injection for apps that cannot read OpenBao | `ns8-openbao` |
 | **`ns8-clustering-dependencies`** | WireGuard mesh binding, service records and events, consumer/provider linking, multi-instance separation of concerns | `ns8-opensearch`, `ns8-postgresql`, `ns8-openbao`, `ns8-mail` |
@@ -214,6 +245,9 @@ ns8-agent-skills/
     │       ├── cli-introspection.md
     │       ├── reference-modules.md
     │       └── pitfalls.md
+    ├── ns8-generate-module/
+    │   ├── SKILL.md
+    │   └── assets/ns8-generate.sh
     ├── ns8-identity-sso/
     │   ├── SKILL.md
     │   └── assets/oauth2-proxy-sidecar.service
