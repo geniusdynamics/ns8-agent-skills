@@ -53,7 +53,56 @@ Then read:
 Write every image down as `registry/repository:tag` (or `...@sha256:...`) and
 keep its digest: a tag can move, a digest cannot.
 
-## 2. Research each image
+## 2. The module's own release delta
+
+The images are one axis; the module itself also changed between the version
+already published and the one being installed. Read that delta before choosing
+anything.
+
+```bash
+gh release list -R <org>/<module> --limit 20
+gh release view <new> -R <org>/<module> --json body,assets
+gh api repos/<org>/<module>/compare/<old>...<new> \
+  | jq '{ahead_by, commits: [.commits[].commit.message]}'
+# or from a clone:
+git log --oneline <old>..<new>
+git diff --stat <old>..<new> -- imageroot ui build-images.sh README.md
+```
+
+Look for, and write down:
+
+- **Configuration** - new, renamed, removed or retyped fields in
+  `imageroot/actions/configure-module/validate-input.json`, and changed
+  defaults: `git diff <old>..<new> -- imageroot/actions/configure-module/`.
+- **Environment** - new `Environment=` lines or env files in
+  `imageroot/systemd/user/*.service` and `imageroot/environment`. Each new
+  variable is a new choice for the operator.
+- **Actions** - new, renamed or removed actions, and changed outputs of
+  `get-configuration`.
+- **Dependencies** - new images in `build-images.sh`, new services in
+  `org.nethserver.authorizations`, new ports or volumes.
+- **Data** - new `update-module` steps, a changed `state-include.conf`, new
+  database migrations, a changed backup format.
+- **UI** - new pages or settings that expose the new options.
+- **Core** - a raised `org.nethserver.min-core`.
+
+Then turn the delta into a plan:
+
+- **Document it** in the report as Added / Changed / Deprecated / Removed /
+  Migration required, each with the release or commit that introduced it.
+- **Work out the path.** Read `imageroot/actions/update-module/`: NS8 runs it
+  from the installed version to the new one. If the migrations are chained per
+  version, verify they run in order when versions are skipped; if the action
+  only accepts specific versions, install an intermediate release first, or
+  restore a backup into the target.
+- **Offer new settings as choices, never silently.** Table each one: name,
+  default, what it changes, adopt or keep, and where the UI exposes it. The
+  same goes for new env files: show the file, its variables and their defaults,
+  and let the user decide.
+- **Sync the forge listing** if the module metadata changed (description,
+  categories, docs) - see `ns8-repo-publisher`.
+
+## 3. Research each image
 
 ```bash
 skopeo list-tags docker://<repo> | jq -r '.Tags[]'
@@ -75,7 +124,7 @@ podman run --rm quay.io/skopeo/stable list-tags docker://<repo>
 - Note whether upstream is maintained: a newer tag of a dead project is not
   automatically an improvement.
 
-## 3. Compatibility: the module, the core, the neighbours
+## 4. Compatibility: the module, the core, the neighbours
 
 Build the dependency picture from `org.nethserver.authorizations`, the images
 in `org.nethserver.images`, the module README/actions (events it emits,
@@ -103,7 +152,7 @@ Answer these before choosing a version:
 
 For databases, read `references/database-upgrades.md` before deciding.
 
-## 4. CVE context
+## 5. CVE context
 
 Two sources answer different questions:
 
@@ -123,7 +172,7 @@ jq '.cves["CVE-2024-0000"]' cve-report.json
 Read `references/cve-and-sbom.md` for the feed schema, the SBOM-present and
 SBOM-absent paths, and how not to over-read a scanner result.
 
-## 5. The verdict
+## 6. The verdict
 
 Report per image and for the module as a whole, with
 `assets/assessment-report.md`. A verdict is one of:
@@ -137,7 +186,7 @@ Report per image and for the module as a whole, with
 
 List what you did not verify. An honest "unknown" is worth more than a guess.
 
-## 6. Apply the update (only after the verdict)
+## 7. Apply the update (only after the verdict)
 
 The build, QEMU and publish mechanics live in the `ns8-repo-publisher` skill;
 this is the update-specific path.
@@ -160,7 +209,7 @@ git switch -c update/<image>-<version>
 - Release: never on your own. A testing pre-release only when asked; a
   production release is the user's alone.
 
-## 7. Quick reference
+## 8. Quick reference
 
 ```bash
 # tags and digest of one image

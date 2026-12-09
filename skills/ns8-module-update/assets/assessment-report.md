@@ -10,6 +10,24 @@
 | min-core | `<version>` |
 | Data kept | `<volumes>`, `<database>`, `<uploads>` |
 
+## Release delta (module `<old>` → `<new>`)
+
+**Breaking changes**
+
+| Kind | Item | Introduced in | Impact |
+| :--- | :--- | :--- | :--- |
+| removed / renamed / retyped | setting, action, env var, port | release or commit | what breaks for an existing instance |
+
+**Upgrade path**: `<update-module chain>` / intermediate release `<x>` needed / restore into `<new>`.
+**Data steps**: `<new update-module migrations>`, `<state-include.conf changes>`.
+**Forge listing sync**: `<metadata changes to port>`.
+
+**New settings and environment (choices, not applied automatically)**
+
+| Name | Default | What it changes | Recommend | Where exposed |
+| :--- | :--- | :--- | :--- | :--- |
+| `ENV_VAR` | `<default>` | | adopt / keep | UI page or env file |
+
 ## Images
 
 | Image | Current | Latest patch | Latest minor | Latest major | Verdict | Why |
