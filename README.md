@@ -126,6 +126,7 @@ sub-skills the module needs.
 | **`ns8-mail-ecosystems`** | Mail provider announcement (`srv/tcp/submission` + `imap`), per-consumer credentials, MTA queue/DKIM/port rules | `ns8-mail`, `ns8-kumomta`, `ns8-carbonio-ce`, `ns8-postal`, `ns8-mailcow` |
 | **`ns8-observability-logs`** | Prometheus `/metrics` registration with `ns8-metrics`, GELF/syslog shipping to `ns8-graylog`, bulk logs to `ns8-opensearch` | `ns8-metrics`, `ns8-graylog`, `ns8-opensearch` |
 | **`ns8-repo-publisher`** | QEMU Robot E2E testing and monitoring, Weblate i18n, publishing to `ns8-genforge`, `ns8-nethforge` or a custom `ns8-repomd` repo | `ns8-genforge`, `ns8-nethforge` |
+| **`ns8-module-update`** | Inventory a module's images, compare pinned tags with upstream releases, judge NS8 core and cross-module compatibility, plan database migrations, triage CVEs from GenForge and ns8-cveScan with or without an SBOM; update on `dev` and promote by PR | `ns8-genforge`, `ns8-cveScan` |
 | **`ns8-ui-frontend`** | Vue + Carbon Settings/Status pages, `ns8-ui-lib` API layer, validation error mapping, i18n | `ns8-ui-lib`, `ns8-new-ui-starter-kit`, `ns8-graylog` |
 | **`ns8-lifecycle-backup`** | Action lifecycle, `state-include.conf`, database dumps, restore/clone hooks, update migrations | `ns8-graylog`, `ns8-opensearch` |
 | **`ns8-rtc-turn`** | WebRTC/Matrix/Jitsi pods, STUN/TURN linking with HMAC credentials, `fwadm` UDP ranges, `.well-known` delegation | `ns8-matrix`, `ns8-eturnal`, `ns8-jitsi` |
@@ -278,6 +279,12 @@ ns8-agent-skills/
     │       └── test-module.sh
     ├── ns8-ui-frontend/
     │   └── SKILL.md
+    ├── ns8-module-update/
+    │   ├── SKILL.md
+    │   ├── references/
+    │   │   ├── cve-and-sbom.md
+    │   │   └── database-upgrades.md
+    │   └── assets/assessment-report.md
     ├── ns8-lifecycle-backup/
     │   └── SKILL.md
     └── ns8-rtc-turn/

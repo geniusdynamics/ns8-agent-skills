@@ -76,6 +76,7 @@ Load only the sub-skills that match the module's architecture:
 | MTA, DKIM/SPF, announcing as an NS8 mail provider | `ns8-mail-ecosystems` | `ns8-mail`, `ns8-mailcow`, `ns8-postal` |
 | Prometheus `/metrics`, Graylog GELF, OpenSearch log shipping | `ns8-observability-logs` | `ns8-graylog`, `ns8-opensearch` |
 | CI, QEMU Robot testing, publishing to a Software Center repo | `ns8-repo-publisher` | `ns8-genforge` |
+| Updating images, judging a major upgrade, planning a database migration, triaging CVEs | `ns8-module-update` | `ns8-genforge`, `ns8-cveScan` |
 | Vue/Carbon Settings and Status pages | `ns8-ui-frontend` | `ns8-ui-lib`, `ns8-new-ui-starter-kit`, `ns8-graylog` |
 | Backup, restore, clone, update migrations | `ns8-lifecycle-backup` | `ns8-graylog`, `ns8-opensearch` |
 | WebRTC, Matrix, Jitsi, STUN/TURN, UDP media ports | `ns8-rtc-turn` | `ns8-matrix`, `ns8-eturnal`, `ns8-jitsi` |
