@@ -286,6 +286,17 @@ ns8-agent-skills/
             └── register-turn-consumer.py
 ```
 
+## Community and discussions
+
+Questions, feedback and pattern contributions are welcome in the NethServer
+community thread:
+
+- [Advanced Modules Skills and plugins for NethServer 8 Module development](https://community.nethserver.org/t/advanced-modules-skills-and-plugins-for-nethserver-8-module-development/29874)
+
+Open a [GitHub issue](https://github.com/geniusdynamics/ns8-agent-skills/issues)
+for a bug or a concrete correction (with the module and file you verified it
+against).
+
 ## License
 
 MIT - see [LICENSE](LICENSE).
