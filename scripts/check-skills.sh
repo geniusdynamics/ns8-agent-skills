@@ -28,6 +28,37 @@ for f in skills/*/SKILL.md; do
     note "ok: $f"
 done
 
+# 1a. The frontmatter must be valid YAML, not just look right: an unquoted
+# ':' inside the description breaks the parser of the agents that load it.
+if python3 -c 'import yaml' 2>/dev/null; then
+    python3 - <<'PY' || fail=1
+import pathlib, sys, yaml
+failed = False
+for p in sorted(pathlib.Path("skills").glob("*/SKILL.md")):
+    text = p.read_text(encoding="utf-8")
+    parts = text.split("---", 2)
+    if len(parts) < 3 or parts[0].strip():
+        print(f"FAIL: {p}: frontmatter is not delimited by ---")
+        failed = True
+        continue
+    try:
+        data = yaml.safe_load(parts[1])
+    except yaml.YAMLError as exc:
+        print(f"FAIL: {p}: invalid YAML frontmatter: {str(exc).splitlines()[0]}")
+        failed = True
+        continue
+    if not isinstance(data, dict) or not data.get("name") or not data.get("description"):
+        print(f"FAIL: {p}: frontmatter needs a name and a description")
+        failed = True
+    else:
+        print(f"ok: {p} frontmatter is valid YAML")
+if failed:
+    sys.exit(1)
+PY
+else
+    note "skip: PyYAML not found, frontmatter only checked textually"
+fi
+
 # 1b. Plugin manifests (Claude, ChatGPT/Codex)
 if command -v python3 >/dev/null 2>&1; then
     python3 scripts/check-manifests.py
@@ -42,7 +73,7 @@ fi
 
 # 3. Python assets (compiled in memory, no __pycache__)
 if command -v python3 >/dev/null 2>&1; then
-    python3 - <<'PY'
+    python3 - <<'PY' || fail=1
 import pathlib
 for p in sorted(pathlib.Path("skills").rglob("*.py")):
     compile(p.read_text(encoding="utf-8"), str(p), "exec")
@@ -59,7 +90,7 @@ done < <(find skills -name '*.sh' -type f)
 
 # 5. YAML assets
 if python3 -c 'import yaml' 2>/dev/null; then
-    python3 - <<'PY'
+    python3 - <<'PY' || fail=1
 import pathlib, yaml
 paths = sorted(pathlib.Path("skills").rglob("*.yml")) + sorted(pathlib.Path(".github/workflows").glob("*.yml"))
 for p in paths:

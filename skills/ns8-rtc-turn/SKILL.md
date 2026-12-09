@@ -1,6 +1,6 @@
 ---
 name: ns8-rtc-turn
-description: Patterns for building WebRTC, video-conferencing, Matrix homeserver and STUN/TURN signaling modules (modeled on ns8-matrix, ns8-eturnal and ns8-jitsi): fwadm UDP port ranges, host networking for media, HMAC TURN credential linking, .well-known delegation and one-shot schema upgrades. Use when a module relays real-time media or links to a TURN provider.
+description: Patterns for building WebRTC, video-conferencing, Matrix homeserver and STUN/TURN signaling modules (modeled on ns8-matrix, ns8-eturnal and ns8-jitsi) - fwadm UDP port ranges, host networking for media, HMAC TURN credential linking, .well-known delegation and one-shot schema upgrades. Use when a module relays real-time media or links to a TURN provider.
 ---
 
 # NS8 real-time communications (WebRTC, Matrix, Jitsi, TURN)
