@@ -1,6 +1,6 @@
 {
   "name": "ns8-agent-skills",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Production-grade NethServer 8 (NS8) module architecture: SSO, OpenBao secrets, clustering, multi-site DNS, mail, observability, UI, backup and QEMU CI skills.",
   "author": {
     "name": "Martin (MrGenius)",
