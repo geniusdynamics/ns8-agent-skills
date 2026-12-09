@@ -1,0 +1,28 @@
+# Managed by configure-module - do not edit manually.
+# Template for a Vector sidecar: tails the module's journald unit and ships
+# GELF over TCP to ns8-graylog. The ${...} placeholders are substituted from
+# the module environment when the file is rendered.
+
+[sources.module_journal]
+type = "journald"
+include_units = ["${APP_SYSTEMD_UNIT}"]
+
+[transforms.enrich_ns8]
+type = "remap"
+inputs = ["module_journal"]
+source = '''
+.ns8_module_id = "${MODULE_ID}"
+.ns8_node_id = "${NODE_ID}"
+.ns8_app = "${APP_NAME}"
+'''
+
+# Used when LOG_TARGET_TYPE == "graylog"
+[sinks.graylog_gelf]
+type = "socket"
+inputs = ["enrich_ns8"]
+address = "${GRAYLOG_VPN_IP}:${GRAYLOG_GELF_PORT}"
+mode = "tcp"
+encoding.codec = "gelf"
+buffer.type = "disk"
+buffer.max_size = 268435456 # 256 MB hard cap
+buffer.when_full = "drop_newest"

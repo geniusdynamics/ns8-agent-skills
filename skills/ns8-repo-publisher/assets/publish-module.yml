@@ -1,0 +1,133 @@
+# Build, QEMU-test and publish an NS8 module to a Software Center repository.
+#
+# Repository variables:
+#   IMAGE_NAMESPACE    ghcr.io namespace (default: geniusdynamics)
+#   PUBLISH_TARGET_REPO target forge repository (default: geniusdynamics/ns8-genforge)
+#   PUBLISH_MODE       "direct" (owned forge) or "pr" (reviewed upstream repo)
+# Secret: REPO_PUBLISH_TOKEN with push/PR rights on the target forge repository.
+
+name: Build, QEMU Test & Publish NS8 Module
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+env:
+  REGISTRY: ghcr.io
+  MODULE_NAME: ${{ github.event.repository.name }}
+  IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || 'geniusdynamics' }}
+  TARGET_FORGE_REPO: ${{ vars.PUBLISH_TARGET_REPO || 'geniusdynamics/ns8-genforge' }}
+  PUBLISH_MODE: ${{ vars.PUBLISH_MODE || 'direct' }}
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run the NS8 quality gate
+        run: node scripts/ns8-gate.mjs --root . --strict
+
+  build-and-qemu-test:
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derive an immutable image tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=0.0.0-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to the container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the NS8 images
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
+        run: bash build-images.sh
+
+      - name: Run the QEMU Robot Framework suite
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          bash tests/test-module.sh \
+            "${REGISTRY}/${IMAGE_NAMESPACE}/${MODULE_NAME}:${IMAGE_TAG}"
+
+      - name: Upload QEMU and journal logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-diagnostic-logs
+          path: |
+            tests/output/
+            *.log
+
+  publish-to-forge:
+    needs: build-and-qemu-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: module-src
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TARGET_FORGE_REPO }}
+          token: ${{ secrets.REPO_PUBLISH_TOKEN }}
+          path: forge-repo
+
+      - name: Sync metadata and assets to the forge
+        run: |
+          DEST="forge-repo/${MODULE_NAME}"
+          mkdir -p "${DEST}"
+          cp module-src/ui/public/metadata.json "${DEST}/metadata.json"
+          if [ -f module-src/ui/public/logo.png ]; then
+            cp module-src/ui/public/logo.png "${DEST}/logo.png"
+          fi
+          if [ -d module-src/ui/public/screenshots ]; then
+            rm -rf "${DEST}/screenshots"
+            cp -r module-src/ui/public/screenshots "${DEST}/screenshots"
+          fi
+
+      - name: Commit directly (owned forge)
+        if: env.PUBLISH_MODE == 'direct'
+        working-directory: forge-repo
+        run: |
+          git config user.name "ns8-release-bot"
+          git config user.email "bot@genius.ke"
+          git add .
+          git diff --cached --quiet || \
+            git commit -m "release(${MODULE_NAME}): ${{ needs.build-and-qemu-test.outputs.image_tag }}"
+          git push
+
+      - name: Open a pull request (upstream / reviewed forge)
+        if: env.PUBLISH_MODE == 'pr'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          path: forge-repo
+          token: ${{ secrets.REPO_PUBLISH_TOKEN }}
+          branch: "release-${{ env.MODULE_NAME }}-${{ needs.build-and-qemu-test.outputs.image_tag }}"
+          title: "Release ${{ env.MODULE_NAME }} ${{ needs.build-and-qemu-test.outputs.image_tag }}"
+          body: |
+            Automated module release for `${{ env.MODULE_NAME }}` (`${{ needs.build-and-qemu-test.outputs.image_tag }}`).
+            - Passed `ns8-gate.mjs --strict`
+            - Passed the QEMU Robot Framework E2E tests

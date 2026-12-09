@@ -1,0 +1,53 @@
+#
+# Template: oauth2-proxy sidecar for a non-native app (the ns8-graylog pattern).
+# Rename the unit and the pod file for your module. It runs in the module pod,
+# so it shares 127.0.0.1 with the app and is reachable only through Traefik.
+#
+# Environment (state/environment, written by configure-module):
+#   TRAEFIK_HOST, OAUTH2_PROXY_PORT, APP_INTERNAL_PORT, OAUTH2_PROXY_IMAGE
+# Environment (state/oidc.env, 0600, backed up):
+#   ISSUER_URL, CLIENT_ID, CLIENT_SECRET, COOKIE_SECRET
+#
+
+[Unit]
+Description=Podman oauth2-proxy for %N
+BindsTo=app.service
+After=network-online.target app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+EnvironmentFile=%S/state/oidc.env
+Restart=always
+RestartSec=5
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/%n.pid %t/%n.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/%n.pid \
+    --cidfile %t/%n.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/app.pod-id --replace -d --name oauth2-proxy \
+    --env-file %S/state/oidc.env \
+    ${OAUTH2_PROXY_IMAGE} \
+    --provider=oidc \
+    --oidc-issuer-url=${ISSUER_URL} \
+    --client-id=${CLIENT_ID} \
+    --client-secret=${CLIENT_SECRET} \
+    --cookie-secret=${COOKIE_SECRET} \
+    --cookie-secure=true \
+    --cookie-samesite=lax \
+    --email-domain=* \
+    --http-address=127.0.0.1:${OAUTH2_PROXY_PORT} \
+    --upstream=http://127.0.0.1:${APP_INTERNAL_PORT} \
+    --redirect-url=https://${TRAEFIK_HOST}/oauth2/callback \
+    --pass-user-headers=true \
+    --set-xauthrequest=true \
+    --reverse-proxy=true \
+    --skip-provider-button=true \
+    --skip-auth-route=^/api/.*
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/%n.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/%n.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/%n.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

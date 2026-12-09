@@ -1,0 +1,33 @@
+# Dedicated SBOM / Trivy workflow (alternative to the trivy job inside
+# "Publish images"). See https://nethserver.github.io/ns8-core/build_system/
+#
+# It runs after a successful image publish, generates a CycloneDX SBOM
+# (module.cdx.json), uploads SARIF results to the Security tab and updates the
+# GitHub Dependency Graph.
+
+name: Analyze module
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Publish images"]
+    types:
+      - completed
+
+permissions:
+  packages: write
+  actions: read
+  contents: write
+  security-events: write
+
+jobs:
+  module:
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == '' }}
+    uses: NethServer/ns8-github-actions/.github/workflows/module-info.yml@v1
+  trivy:
+    needs: module
+    if: ${{ needs.module.outputs.release == 'stable' || needs.module.outputs.release == 'latest' || github.event_name == 'workflow_dispatch' }}
+    uses: NethServer/ns8-github-actions/.github/workflows/scan-with-trivy.yml@v1
+    with:
+      images: ${{ needs.module.outputs.images }}
+      severity: "HIGH,CRITICAL"
