@@ -309,3 +309,47 @@ preventions. Each entry: **symptom**, **root cause**, **prevention**.
 - **Prevention**: bootstrap with a local certificate or a file-based hash,
   document the circular dependency, and retry with a bounded wait instead of
   blocking the whole startup.
+
+---
+
+## 9. UI wizards and catalogues
+
+### 9.1 The step order duplicated between the template and the logic
+- **Symptom**: a new step shows the wrong progress, or one mode skips a step.
+- **Root cause**: the order is written both in the template and in the
+  `nextStep` if/else chain.
+- **Prevention**: one `STEPS` constant per mode, a computed `steps`, and a
+  template that renders by `step === '...'` (`ns8-openbao/SetupWizard.vue`).
+
+### 9.2 Installing from the UI imperatively
+- **Symptom**: the UI state and the module state diverge; an uninstall leaves
+  orphans.
+- **Root cause**: an "install" button calls an install action directly.
+- **Prevention**: the catalogue page is read-only; the selection goes through
+  `configure-module` (or `configure-plugins`), which reconciles the complete
+  desired list.
+
+### 9.3 Trusting the external registry
+- **Symptom**: a malformed or hostile entry breaks the page or injects HTML.
+- **Prevention**: validate every field server-side (regex, length), cap the
+  response size and timeout, escape everything rendered, and return a graceful
+  `marketplace_unreachable` error.
+
+### 9.4 Selecting an item that is not in the catalogue
+- **Symptom**: configure fails with a cryptic error, or installs something
+  unexpected.
+- **Prevention**: validate the selection against the catalogue on both sides
+  and include required dependencies (`erpSelectedModules` must be a subset of
+  `apps`).
+
+### 9.5 Removing a plugin that is still in use
+- **Symptom**: an auth method or secrets engine stops working after a plugin
+  is disabled.
+- **Prevention**: warn in the UI and require the mount to be disabled first
+  (as `ns8-openbao/docs/plugins.md` documents), or block the removal.
+
+### 9.6 A wizard that loses the user's input or applies twice
+- **Symptom**: going back clears fields; a double click runs configure twice.
+- **Prevention**: keep the form state in the component while navigating,
+  disable next/cancel while the task runs, and move to `done` only on the
+  `-completed-` event.

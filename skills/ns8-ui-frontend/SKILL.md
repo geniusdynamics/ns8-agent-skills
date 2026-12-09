@@ -1,6 +1,6 @@
 ---
 name: ns8-ui-frontend
-description: Builds the Vue UI of an NS8 module - Settings and Status pages, the ns8-ui-lib API layer (createModuleAction, getConfiguration), Carbon components, validation error mapping and i18n - following the official frontend-skills baseline. Use when adding or changing a module's ui/ folder.
+description: Builds the Vue UI of an NS8 module - Settings and Status pages, the ns8-ui-lib task layer, Carbon components, validation error mapping, conditional setup wizards, marketplace/catalogue pages and i18n - following the official frontend-skills baseline. Use when adding or changing a module's ui/ folder.
 ---
 
 # NS8 module UI (Vue + Carbon)
@@ -24,13 +24,15 @@ ui/
     ├── App.vue
     ├── main.js
     ├── router.js
+    ├── components/            # wizard, modals, tables
     └── views/
         ├── Settings.vue
         └── Status.vue
 ```
 
 Two views are the NS8 convention: **Settings** (configure-module) and
-**Status** (what is running, the link to the app).
+**Status** (what is running, the link to the app, the setup wizard when the
+app is not initialized yet).
 
 ## 2. Talking to the backend
 
@@ -125,13 +127,88 @@ badge (`active` / `suspended` / `stopped`) and per-row actions that call
 data: { name, state }, extra: { title, eventId } })`. Always refresh the
 list after the task completes and show the backend error, not a generic one.
 
-## 5. i18n
+## 5. Conditional setup wizards
+
+Reference: `ns8-openbao/ui/src/components/SetupWizard.vue` (the full wizard,
+opened from Status when the app is not initialized) and
+`ns8-mail/ui/src/components/FirstConfigurationModal.vue`.
+
+Model the wizard as data, not as duplicated markup:
+
+```js
+const STEPS = {
+  new:  ["welcome", "web", "unseal", "directory", "notifications", "review", "done"],
+  join: ["welcome", "web", "join", "notifications", "review", "done"],
+};
+// computed
+steps() { return STEPS[this.setupMode] || STEPS.new; },
+numberedSteps() { return this.steps.filter((s) => !["welcome", "done"].includes(s)); },
+stepNumber() { return this.numberedSteps.indexOf(this.step) + 1; },
+```
+
+Rules:
+
+- **One step list per mode**, one `step` string in `data`, and a computed
+  `steps`: the template renders `v-if="step === '...'"` blocks, never its own
+  copy of the order.
+- **Conditional steps and fields** derive from state: initialized or not,
+  new vs join, HA candidates available, a saved config (for example a transit
+  unseal mode), user domains present. Same wizard, different path.
+- **Validate before advancing** (`validateStep()` per step), and keep the
+  user's input when they navigate back.
+- **The next button's label depends on the step**: start / next / apply /
+  finish. Disable previous and cancel while the final task runs; hide cancel
+  on `done`.
+- **Apply once**: the review step sends the whole payload in a single
+  `configure-module` task, then waits for its events and moves to `done`
+  with an outcome (`joined`, `self_initialized`, `initialize`, `initialized`).
+- **Teach the CLI**: the done step shows the equivalent commands
+  (`runagent -m <id> openbao-init`, recovery-key rotation) with copy buttons.
+- Load the saved configuration before showing the steps: skeleton while
+  loading, an inline error notification if it fails.
+
+## 6. Marketplace / catalogue pages
+
+Two real implementations, same architecture:
+
+- `ns8-erpnext`: `list-marketplace-apps` (read-only action) fills the
+  catalogue; `apps` and `erpSelectedModules` in `configure-module` are the
+  desired state.
+- `ns8-openbao`: the Plugins page, `list-plugins` + `configure-plugins`
+  with the **complete list** of enabled plugins.
+
+Rules:
+
+1. **Catalogue is read-only**: a `list-*` action (reader role) returns the
+   available entries. Installing is never an imperative "install" button:
+   the UI sends the selected set to `configure-module` (or
+   `configure-plugins`) which reconciles.
+2. **The entry shape is the configure input shape**, so a selection can be
+   passed through unchanged (`url`, `branch`, `app_name`, `title`).
+3. **Treat the registry as untrusted**: the backend validates every field
+   (regex, length), caps the response size and the timeout, and returns a
+   graceful `{"apps": [], "error": "marketplace_unreachable"}` instead of
+   failing the page.
+4. **Compatibility is filtered server-side** (version ranges, Frappe
+   version), not in the UI.
+5. **Validate the selection**: every selected item must exist in the
+   catalogue (`erpSelectedModules ⊆ apps`), and dependencies must be
+   included (an app that requires another).
+6. **UI states**: loading, error, empty ("nothing available for this
+   version"), and the count of selected items. Escape anything rendered from
+   the registry - never `v-html`.
+7. **Removal is the same action** with the item absent - warn when removing
+   something still in use (a plugin whose auth method is enabled must be
+   disabled first, as OpenBao documents).
+
+## 7. i18n
 
 - Every string is a key in `public/i18n/en/translation.json`.
 - Keep keys stable (Weblate translation memory, see `ns8-repo-publisher`).
-- `common.*` for generic labels; `settings.*`, `status.*`, `error.*`.
+- `common.*` for generic labels; `settings.*`, `status.*`, `wizard.*`,
+  `error.*`.
 
-## 6. Build and check
+## 8. Build and check
 
 ```bash
 cd ui
@@ -148,8 +225,12 @@ yarn lint
 ## Checklist
 
 - [ ] Follows the module's Vue version and starter kit.
-- [ ] `getConfiguration` / `createModuleAction` only.
+- [ ] Backend calls only through `createModuleTaskForApp` + task events.
 - [ ] Backend validation errors mapped to fields.
 - [ ] No secret rendered; admin hint instead.
+- [ ] Wizard: one step list per mode, conditional steps from state,
+      per-step validation, one final action, CLI hints on done.
+- [ ] Marketplace: read-only catalogue, declarative selection,
+      selection validated against it, untrusted data escaped.
 - [ ] All strings translated; keys stable.
 - [ ] `yarn build` and `yarn lint` pass.

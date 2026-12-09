@@ -148,6 +148,18 @@ the fields it publishes.
   exporter" example in `ns8-observability-logs`.
 - **carbonio-ce** - not cloned here; its role/profile model is the reference
   for selective services in `ns8-lifecycle-backup`.
+- **openbao** - its `ui/src/components/SetupWizard.vue` is the reference
+  conditional wizard (step lists per mode, steps derived from init state, HA
+  candidates, unseal mode and a saved config), and its Plugins page is a
+  catalogue (`list-plugins` / `configure-plugins`) whose plugin images are
+  pinned by digest.
+- **erpnext** - its `list-marketplace-apps` action is the reference catalogue
+  backend: read-only, validates the untrusted Frappe registry (regex, byte cap,
+  timeout, thread pool), filters by Frappe version and returns exactly the
+  `apps` shape of `configure-module`; `erpSelectedModules` must be a subset of
+  `apps`.
+- **mail** - `FirstConfigurationModal.vue` is a second conditional wizard
+  example, opened on the first configuration.
 - **dnshelper** - not cloned here; the DNS lifecycle is documented in
   `ns8-multisite-dns` (record table, ownership file, pending records fallback).
 - **copilot** - audited: images pinned by digest because upstream publishes only
