@@ -1,0 +1,178 @@
+---
+name: ns8-module-update
+description: Assesses an NS8 module before updating it, then carries the update through the dev branch and a pull request. Use when bumping an image tag, reviewing a Renovate PR, deciding whether a MariaDB, PostgreSQL, MongoDB or OpenSearch major upgrade is safe, planning a data migration, triaging CVEs from GenForge or the ns8-cveScan feed, or asking "can I update X to Y" or "is this CVE relevant". Handles modules with and without an SBOM, and never merges to main or releases without the user's explicit go-ahead.
+---
+
+# NS8 module update assessment
+
+The goal of an update is not the newest tag. It is the newest tag the module
+can actually run with, without losing data or breaking the modules that depend
+on it. This skill assesses first, updates second, and treats `main` as the
+user's to touch.
+
+## 0. Rules that do not bend
+
+- **Never push to `main`.** Work on `dev`, or on a feature branch merged into
+  `dev`. If the repository has no `dev` branch, use a branch and open a pull
+  request to `main`; still no direct push.
+- **Merging to `main` and releasing are the user's decisions.** Prepare the
+  PR, watch CI, report the result, and merge only when the user says so. When
+  in doubt, stop and ask.
+- **Never publish a production release.** A testing pre-release
+  (`X.Y.Z-testing.N` / `-rc.N`) only when the user asks for it.
+- **Back up before touching data.** A backup that was never restored is not a
+  backup.
+- **Cite evidence.** Every "latest is X" claim comes from a tag list, a release
+  note or an image label, never from memory.
+
+## 1. Inventory: what is actually in the module
+
+```bash
+podman pull ghcr.io/<org>/<app>:<tag>
+podman image inspect ghcr.io/<org>/<app>:<tag> --format '{{json .Labels}}' | jq .
+```
+
+Read these labels:
+
+| Label | Use |
+| :--- | :--- |
+| `org.nethserver.images` | The full container inventory, space separated. Everything else starts here. |
+| `org.nethserver.min-core` | The NS8 core the module declares. |
+| `org.nethserver.volumes` | Persistent data that must survive. |
+| `org.nethserver.authorizations` | Services consumed or provided (`opensearch@any:consumer`, `cluster:accountconsumer`, `idp@any:clientadm`, ...). |
+| `org.nethserver.rootfull`, `tcp-ports-demand`, `udp-ports-demand` | Runtime shape. |
+
+Then read:
+
+- `build-images.sh` for build-time pins that are not labels (PHP base, app
+  zip, nginx, toolchain images),
+- `README.md` for the pod layout and configuration,
+- `imageroot/actions/` for `update-module` migrations and `state-include.conf`
+  for what the backup covers.
+
+Write every image down as `registry/repository:tag` (or `...@sha256:...`) and
+keep its digest: a tag can move, a digest cannot.
+
+## 2. Research each image
+
+```bash
+skopeo list-tags docker://<repo> | jq -r '.Tags[]'
+# when skopeo is not installed:
+podman run --rm quay.io/skopeo/stable list-tags docker://<repo>
+```
+
+- Drop floating tags (`latest`, `main`, `edge`) and date-only tags unless the
+  project only uses those.
+- Sort the remaining versions and classify each image: current, latest patch,
+  latest minor, latest major.
+- Read the release notes for every step between current and candidate:
+  `gh api repos/<owner>/<repo>/releases --paginate | jq -r '.[] | .tag_name + " " + (.body // "")'`.
+  Look for breaking changes, renamed settings, removed environment variables,
+  new requirements (PHP, glibc, libicu, database client) and architecture
+  changes.
+- Confirm the tag exists for the architectures the module supports:
+  `skopeo inspect --raw docker://<repo>:<tag> | jq .manifests`
+- Note whether upstream is maintained: a newer tag of a dead project is not
+  automatically an improvement.
+
+## 3. Compatibility: the module, the core, the neighbours
+
+Build the dependency picture from `org.nethserver.authorizations`, the images
+in `org.nethserver.images`, the module README/actions (events it emits,
+credentials it accepts) and `min-core`.
+
+Answer these before choosing a version:
+
+1. **Does the app still fit the core?** A newer app may need a newer kernel,
+   container runtime or system library than `min-core` guarantees.
+2. **Does it fit its neighbours?** If the module consumes a service, is the
+   provider's version compatible? If it provides one, list the consumers
+   first and check their clients.
+3. **Is the internal set consistent?** App, database, dashboard and sidecars
+   often share a version (OpenSearch with Dashboards, Graylog with Data Node).
+   Move them together or not at all.
+4. **Is there an upstream upgrade path?** In-place, dump/restore, or stepping
+   through intermediate majors.
+
+| Delta | Default | Move only if |
+| :--- | :--- | :--- |
+| patch | update and test | release notes mention a regression |
+| minor, same major | update and test | config or data format changed |
+| major | hold and plan | upstream path is documented and a restore test passed |
+| two or more majors | never in one step | you walk every intermediate major |
+
+For databases, read `references/database-upgrades.md` before deciding.
+
+## 4. CVE context
+
+Two sources answer different questions:
+
+- **GenForge** (`upstream_check` in `catalog.json`, rows in `pipeline.json`)
+  says whether a module's images are behind their upstream.
+- **ns8-cveScan** (`https://bls-isp.github.io/ns8-cveScan/`) scans the images
+  themselves and reports CVEs, fixable counts and CISA KEV.
+
+```bash
+curl -s https://bls-isp.github.io/ns8-cveScan/cve-report.json -o cve-report.json
+jq '.apps[] | select(.module_id == "graylog" and .developer == "geniusdynamics")
+    | {stable, testing, scanned_version, counts, max_severity, kev_cve_ids}' cve-report.json
+jq '.images["docker.io/graylog/graylog:6.1.16"] | {os, counts, packages}' cve-report.json
+jq '.cves["CVE-2024-0000"]' cve-report.json
+```
+
+Read `references/cve-and-sbom.md` for the feed schema, the SBOM-present and
+SBOM-absent paths, and how not to over-read a scanner result.
+
+## 5. The verdict
+
+Report per image and for the module as a whole, with
+`assets/assessment-report.md`. A verdict is one of:
+
+- **safe to update** - same major, no breaking note, no new CVEs.
+- **update, test first** - same major with a config or data change.
+- **major migration** - a documented path, a dump and a restore test are
+  needed.
+- **hold** - unknown compatibility, unmaintained upstream, or a consumer that
+  would break.
+
+List what you did not verify. An honest "unknown" is worth more than a guess.
+
+## 6. Apply the update (only after the verdict)
+
+The build, QEMU and publish mechanics live in the `ns8-repo-publisher` skill;
+this is the update-specific path.
+
+```bash
+git switch dev && git pull --ff-only
+git switch -c update/<image>-<version>
+# edit build-images.sh (or the Renovate pin), metadata, docs
+```
+
+- Run the module gate: `node scripts/ns8-gate.mjs --root . --strict` (from a
+  checkout of this skills repository).
+- Build the images, then dispatch the QEMU suite on the branch:
+  `gh workflow run "Test module on QEMU" --ref <branch>` - a `workflow_run`
+  executes the workflow file of the default branch, so dispatching on the
+  branch is what actually tests the change.
+- Open the PR to `dev`, wait for checks, merge into `dev`.
+- Open the PR `dev` → `main`, watch CI (`gh pr checks <n> --watch`), and
+  **stop**: report the result and merge only when the user allows it.
+- Release: never on your own. A testing pre-release only when asked; a
+  production release is the user's alone.
+
+## 7. Quick reference
+
+```bash
+# tags and digest of one image
+skopeo list-tags docker://<repo> | jq -r '.Tags[]' | sort -V | tail -20
+skopeo inspect docker://<repo>:<tag> | jq '{Digest, Labels, Created}'
+
+# module labels, without pulling the whole image
+skopeo inspect docker://ghcr.io/<org>/<app>:<tag> | jq .Labels
+
+# what is behind a tag
+docker manifest inspect <repo>:<tag> >/dev/null && echo multi-arch OK
+```
+
+The dangerous update is the one nobody assessed, not the one that failed a
+test.
