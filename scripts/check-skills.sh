@@ -28,6 +28,11 @@ for f in skills/*/SKILL.md; do
     note "ok: $f"
 done
 
+# 1b. Plugin manifests (Claude, ChatGPT/Codex)
+if command -v python3 >/dev/null 2>&1; then
+    python3 scripts/check-manifests.py
+fi
+
 # 2. JavaScript
 if command -v node >/dev/null 2>&1; then
     node --check scripts/ns8-gate.mjs && note "ok: scripts/ns8-gate.mjs"

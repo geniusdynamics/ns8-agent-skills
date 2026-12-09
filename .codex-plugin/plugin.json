@@ -1,0 +1,26 @@
+{
+  "name": "ns8-agent-skills",
+  "version": "1.0.0",
+  "description": "Modular suite of 11 Agent Skills for designing, building and auditing production-grade NethServer 8 (NS8) modules.",
+  "author": {
+    "name": "Martin (MrGenius)",
+    "url": "https://github.com/geniusdynamics"
+  },
+  "homepage": "https://github.com/geniusdynamics/ns8-agent-skills",
+  "repository": "https://github.com/geniusdynamics/ns8-agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "nethserver",
+    "ns8",
+    "module",
+    "podman",
+    "sso",
+    "openbao",
+    "clustering",
+    "dns",
+    "mail",
+    "observability",
+    "robotframework"
+  ],
+  "skills": "./skills"
+}

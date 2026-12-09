@@ -1,0 +1,73 @@
+# Validate the skills, the plugin manifests, and build the plugin archives
+# when a GitHub Release is published.
+name: Build & Release Plugins
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the assets to (empty for a dry run)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install validation dependencies
+        run: pip install --quiet pyyaml robotframework robotframework-sshlibrary
+
+      - name: Run the repository self-check
+        run: bash scripts/check-skills.sh
+
+      - name: Validate the plugin manifests
+        run: python3 scripts/check-manifests.py
+
+      - name: Package the plugin archives
+        run: |
+          set -euo pipefail
+          rm -rf build dist
+          mkdir -p build dist
+          package() {
+            local name="$1"
+            shift
+            mkdir -p "build/${name}"
+            cp -r "$@" "build/${name}/"
+            ( cd "build/${name}" && zip -rq "../../dist/${name}.zip" . )
+            echo "built dist/${name}.zip"
+          }
+          package ns8-agent-skills-claude-plugin .claude-plugin skills scripts LICENSE README.md
+          package ns8-agent-skills-codex-plugin .codex-plugin .agents skills scripts LICENSE README.md
+          package ns8-agent-skills-universal-plugin .claude-plugin .codex-plugin .agents skills scripts LICENSE README.md
+          ls -lh dist/
+
+      - name: Upload the workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ns8-agent-skills-plugin-bundles
+          path: dist/*.zip
+
+      - name: Attach the archives to the GitHub Release
+        if: github.event_name == 'release' || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release upload "${TAG}" \
+            dist/ns8-agent-skills-claude-plugin.zip \
+            dist/ns8-agent-skills-codex-plugin.zip \
+            dist/ns8-agent-skills-universal-plugin.zip \
+            --clobber

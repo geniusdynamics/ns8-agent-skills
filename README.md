@@ -16,8 +16,35 @@ and NethServer modules: `ns8-graylog`, `ns8-opensearch`, `ns8-openbao`,
 
 ## Install
 
-Install the suite globally for your coding agents (Claude Code, Cursor, Codex,
-Gemini CLI, OpenCode):
+Pick the platform you use.
+
+### Claude Code / Claude Cowork
+
+```bash
+/plugin marketplace add geniusdynamics/ns8-agent-skills
+/plugin install ns8-agent-skills@geniusdynamics-ns8
+```
+
+In Claude Desktop / Cowork, add `https://github.com/geniusdynamics/ns8-agent-skills`
+under *Customize > Plugins > Add marketplace* instead.
+
+### ChatGPT / Codex
+
+The repository ships `.codex-plugin/plugin.json` and
+`.agents/plugins/marketplace.json` (version 1.0.0):
+
+- **Codex CLI**: `/plugins`, add the `geniusdynamics/ns8-agent-skills`
+  GitHub marketplace, install `ns8-agent-skills`.
+- **ChatGPT workspaces**: *Admin console > Plugins > Marketplaces > Import
+  from GitHub*, enter `geniusdynamics/ns8-agent-skills`, optionally enable
+  the daily sync.
+
+> The ChatGPT/Codex manifest layout follows the distribution brief for this
+> repository. If OpenAI changes its plugin packaging, compare it with their
+> current plugin guide; the `skills/` folder itself follows the open SKILL.md
+> standard and keeps working through the CLI below.
+
+### Cross-agent CLI (works everywhere, including Cursor, Gemini CLI, OpenCode)
 
 ```bash
 npx skills add geniusdynamics/ns8-agent-skills -g -y
@@ -28,6 +55,16 @@ Pair it with the official NethServer baseline skills:
 ```bash
 npx skills add NethServer/agents -g -y
 ```
+
+### Release archives
+
+Each GitHub Release attaches `.zip` bundles built by
+`.github/workflows/release-plugin.yml`:
+
+- `ns8-agent-skills-claude-plugin.zip` (Claude manifest + skills),
+- `ns8-agent-skills-codex-plugin.zip` (ChatGPT/Codex manifests + skills),
+- `ns8-agent-skills-universal-plugin.zip` (both),
+for manual upload where the platform accepts a file.
 
 ### Manual installation
 
@@ -164,6 +201,9 @@ push and pull request (it installs PyYAML, Robot Framework and SSHLibrary).
 ns8-agent-skills/
 ├── README.md
 ├── LICENSE
+├── .claude-plugin/        # Claude plugin + marketplace manifests
+├── .codex-plugin/         # ChatGPT / Codex plugin manifest
+├── .agents/plugins/       # ChatGPT / Codex marketplace catalog
 ├── scripts/
 │   ├── ns8-gate.mjs
 │   └── check-skills.sh

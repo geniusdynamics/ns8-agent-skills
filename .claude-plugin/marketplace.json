@@ -1,0 +1,22 @@
+{
+  "name": "geniusdynamics-ns8",
+  "owner": {
+    "name": "Martin (MrGenius)",
+    "url": "https://github.com/geniusdynamics"
+  },
+  "plugins": [
+    {
+      "name": "ns8-agent-skills",
+      "source": "./",
+      "description": "Complete suite of 11 Agent Skills for building and auditing NethServer 8 (NS8) modules.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Martin (MrGenius)",
+        "url": "https://github.com/geniusdynamics"
+      },
+      "repository": "https://github.com/geniusdynamics/ns8-agent-skills",
+      "license": "MIT",
+      "keywords": ["nethserver", "ns8", "module", "sso", "openbao", "clustering"]
+    }
+  ]
+}
