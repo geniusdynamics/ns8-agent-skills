@@ -221,7 +221,51 @@ skopeo inspect docker://ghcr.io/<org>/<app>:<tag> | jq .Labels
 
 # what is behind a tag
 docker manifest inspect <repo>:<tag> >/dev/null && echo multi-arch OK
+
+# short names that podman refuses without a TTY
+python3 assets/check-image-refs.py <module-repo>
 ```
 
 The dangerous update is the one nobody assessed, not the one that failed a
 test.
+
+## 9. Field notes from real update sweeps
+
+- **Never rebuild a reference from a catalog name.** Replace only the tag of
+  the existing reference: `old_ref.rsplit(":", 1)[0] + ":" + new_tag`. A catalog
+  `repository` can be short (`library/postgres`), and podman refuses short
+  names without a TTY:
+
+      short-name resolution enforced but cannot prompt without a TTY
+
+  then `add-module` fails with exit 125/2. Keep `docker.io/`, `ghcr.io/`,
+  `quay.io/` exactly as the module had them. `assets/check-image-refs.py
+  <module-repo>` flags leftovers.
+- **A failing install is not always the app.** Before blaming a version, read
+  the VM journal in the test artifact (`diag/vm-journal.log`) for pull errors,
+  missing images and service exits.
+- **A passing QEMU belongs to a commit, not a branch.** Any new push
+  invalidates it. When promoting, match the run to the latest commit by
+  creation time, never just by branch name.
+- **Match runs by name, not branch.** `workflow_run` runs on the default
+  branch, so `gh run list --branch <feature>` finds nothing: the tested branch
+  is only in the run name (`Test <branch> on QEMU`).
+- **Split before guessing.** Full set fails → dependency-only → app-only →
+  one image at a time. If dependency-only also fails, the app was not the only
+  problem. If the app was the only change there is nothing to salvage: hold it.
+- **Retry only what can be flaky.** A timeout or a slow pod start deserves one
+  re-run; a deterministic error (install exit code, missing binary, short
+  name) does not.
+- **A cached image can hide a bad reference.** If the image was already local,
+  QEMU may pass without pulling it. Check the references in the built image
+  labels, not only the test result.
+- **Pre-existing gate errors are not yours.** A gate can be red before the
+  update (a secret in Redis, a `:latest`). Fix it in its own commit with the
+  same care, or hold the module; never bury it silently in an image bump.
+- **Same tag does not mean no change.** `postgres:18.7` to `postgres:18.7` is a
+  digest move: low priority, not a version bump.
+- **Cap the wave.** Dozens of parallel QEMU runs make failures
+  indistinguishable from flakiness. Push a wave, read it, push the next.
+- **No `dev` branch.** Open the PR to `main` and never merge it yourself.
+- **The forge version is the release tag.** Merging to `dev` changes nothing
+  in the Software Center until the user releases.

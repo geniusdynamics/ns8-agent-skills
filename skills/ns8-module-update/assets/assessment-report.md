@@ -37,6 +37,14 @@
 Verdicts: **keep** (no change worth it), **patch** / **minor** (same major),
 **major** (needs a migration plan), **hold** (unknown or unsafe).
 
+## CI evidence
+
+| Branch | Commit | QEMU run | Result |
+| :--- | :--- | :--- | :--- |
+| `update/...` | `<sha>` | `<run url>` | passed / failed / skipped |
+
+Every verdict above belongs to a commit: a later push invalidates the run.
+
 ## Compatibility
 
 - **NS8 core (`min-core`)**: does the new version need more than the declared core?

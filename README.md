@@ -284,7 +284,9 @@ ns8-agent-skills/
     │   ├── references/
     │   │   ├── cve-and-sbom.md
     │   │   └── database-upgrades.md
-    │   └── assets/assessment-report.md
+    │   └── assets/
+    │       ├── assessment-report.md
+    │       └── check-image-refs.py
     ├── ns8-lifecycle-backup/
     │   └── SKILL.md
     └── ns8-rtc-turn/
